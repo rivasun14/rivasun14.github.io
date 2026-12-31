@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gator Tower Defense</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e0c; color: #f0f5ee; font: 600 1.125rem/1.5 "Segoe UI", system-ui, sans-serif; }
+canvas { display: block; outline: 0; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; text-align: center; background: #0b0e0c; }
+#loading p { margin: 0; max-width: 46ch; }
+progress { width: min(360px, 80vw); height: 14px; margin: 0 auto; appearance: none; border: 0; border-radius: 7px; overflow: hidden; background: #232924; }
+progress::-webkit-progress-bar { background: #232924; }
+progress::-webkit-progress-value { background: #73e659; }
+progress::-moz-progress-bar { background: #73e659; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Your browser can't show this game.</canvas>
+<div id="loading" role="status"><p>Loading Gator Tower Defense…</p><progress max="1" value="0"></progress></div>
+<script src="index.js"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1121108,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const loading = document.getElementById("loading"), bar = loading.querySelector("progress");
+function fail(message) { bar.remove(); loading.querySelector("p").textContent = message; }
+
+/* The engine is stored compressed as engine.bin, so it stays under GitHub's 25 MB
+   limit for browser uploads. Unpack it when Godot asks for its .wasm file. */
+const realFetch = window.fetch;
+window.fetch = async (url, options) => {
+  if (!String(url.url || url).endsWith(".wasm")) return realFetch(url, options);
+  const packed = await realFetch("engine.bin");
+  if (!packed.ok) return packed;
+  return new Response(packed.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": "application/wasm" } });
+};
+
+if (location.protocol === "file:") fail("The game can't start from a file on your computer. It works once the site is online.");
+else if (!window.DecompressionStream) fail("Please update your browser to play.");
+else {
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) fail("Your browser is missing something the game needs: " + missing.join(", "));
+  else new Engine(CONFIG).startGame({
+    onProgress: (done, total) => { if (total > 0) bar.value = done / total; }
+  }).then(() => loading.remove(), error => { console.error(error); fail("The game couldn't load. Reload the page to try again."); });
+}
+</script>
+</body>
+</html>
+
